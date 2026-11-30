@@ -58,6 +58,32 @@ Linux / macOS:
 
 A primeira execução demora mais, porque o Maven baixa as dependências.
 
+## Como executar com Docker
+
+Na raiz do repositório, com o Docker em modo de containers Linux:
+
+```powershell
+docker build -t edulib:marco2 .
+docker volume create edulib-marco2-data
+docker run -d --name edulib-marco2 --memory=512m -p 127.0.0.1:8080:8081 -e PORT=8081 -v edulib-marco2-data:/app/data edulib:marco2
+docker logs edulib-marco2
+```
+
+Quando o log indicar que a aplicação iniciou, teste a consulta ao acervo:
+
+```powershell
+curl.exe -fsSi http://127.0.0.1:8080/api/v1/livros
+```
+
+O teste deve retornar HTTP 200 e a lista de livros em JSON. A porta interna
+acima é 8081 para verificar a configuração por `PORT`. O padrão é 8080.
+O volume guarda o banco H2 em arquivo e o Flyway aplica as migrations.
+Para usar outro arquivo H2 ou credenciais, passe `DB_URL`, `DB_USER` e
+`DB_PASSWORD` no ambiente do container. O console H2 fica desativado na imagem.
+
+Remova o container de teste com `docker rm -f edulib-marco2`. O volume fica disponível
+para a próxima execução.
+
 ## Endereços
 
 | O quê | URL |
@@ -103,6 +129,7 @@ Todas são opcionais. Sem elas, a API usa os valores padrão, próprios para rod
 
 | Variável | Para que serve | Valor padrão |
 |---|---|---|
+| `PORT` | Porta HTTP da aplicação | `8080` |
 | `DB_URL` | Endereço (JDBC) do banco de dados | `jdbc:h2:file:./data/edulib` |
 | `DB_USER` | Usuário do banco | `sa` |
 | `DB_PASSWORD` | Senha do banco | (vazia) |

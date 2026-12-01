@@ -1,0 +1,17 @@
+.git
+.gitattributes
+.gitignore
+.mvn
+mvnw
+mvnw.cmd
+target/
+${project.build.directory}/
+data/
+.env*
+*.log
+.idea/
+*.iml
+.vscode/
+docs/
+README.md
+EduLib-API-Collection.postman_collection.json

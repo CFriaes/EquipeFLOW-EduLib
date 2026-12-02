@@ -41,6 +41,8 @@ git clone https://github.com/CFriaes/EquipeFLOW-EduLib.git
 cd EquipeFLOW-EduLib
 ```
 
+Antes de executar, siga a seção **Configuração local da autenticação** abaixo para criar seu `.env`.
+
 Windows (PowerShell):
 
 ```powershell
@@ -62,15 +64,15 @@ A primeira execução demora mais, porque o Maven baixa as dependências.
 | API | http://localhost:8080/api/v1 |
 | Swagger UI | http://localhost:8080/docs |
 | Especificação OpenAPI (JSON) | http://localhost:8080/v3/api-docs |
-| Console do H2 | http://localhost:8080/h2-console |
+| Console do H2 | Bloqueado pela configuração de segurança |
 
-Para entrar no console do H2, use **JDBC URL** `jdbc:h2:file:./data/edulib`,
-usuário `sa` e senha em branco.
+O console H2 não está liberado por padrão na cadeia de segurança; não o exponha em produção.
 
 ## Endpoints
 
 | Verbo | Rota | Descrição | Sucesso |
 |---|---|---|---|
+| POST | /api/v1/auth/login | Autentica e emite JWT | 200 |
 | GET | `/api/v1/livros?busca=` | Busca livros no acervo (`busca` é opcional) | 200 |
 | POST | `/api/v1/emprestimos` | Realiza um empréstimo | 201 |
 | GET | `/api/v1/emprestimos/aluno/{matricula}` | Lista os empréstimos de um aluno | 200 |
@@ -96,7 +98,55 @@ Toda resposta de erro (4xx/5xx) segue o mesmo formato:
 
 ## Variáveis de ambiente
 
-Todas são opcionais. Sem elas, a API usa os valores padrão, próprios para rodar localmente.
+As variáveis do banco abaixo são opcionais para desenvolvimento local.
+As cinco variáveis de autenticação são obrigatórias.
+
+### Configuração local da autenticação
+
+1. Copie o modelo: `Copy-Item .env.example .env` (PowerShell) ou `cp .env.example .env` (Linux/macOS).
+2. Gere uma chave aleatória de 32 bytes em Base64. No PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+No Linux/macOS: `openssl rand -base64 32`.
+
+3. Preencha o arquivo `.env` com a chave e senhas fortes, distintas. Não use aspas.
+4. Execute a aplicação a partir da raiz do projeto. O Spring importa o arquivo local.
+5. No Render, configure as mesmas variáveis no painel Environment, com segredos próprios de produção.
+
+| Variável obrigatória | Finalidade |
+|---|---|
+| JWT_SECRET | Chave HS256 em Base64 (mínimo de 32 bytes antes da codificação) |
+| EDULIB_ALUNO_MATRICULA | Usuário de demonstração do aluno; use uma matrícula cadastrada para empréstimos |
+| EDULIB_ALUNO_SENHA | Senha do aluno |
+| EDULIB_BIBLIOTECARIO_USUARIO | Usuário de demonstração do bibliotecário |
+| EDULIB_BIBLIOTECARIO_SENHA | Senha do bibliotecário |
+
+O arquivo `.env` é privado e ignorado pelo Git. Envie apenas `.env.example`.
+Cada desenvolvedor pode usar uma chave diferente. Tokens de uma instância não funcionam em outra com chave diferente.
+As credenciais de demonstração são carregadas em memória e as senhas são protegidas com BCrypt.
+A autenticação não substitui as verificações de autorização por objeto (BOLA).
+
+### Login e token
+
+POST `/api/v1/auth/login`, com Content-Type application/json:
+
+```json
+{"usuario":"2026001","senha":"SUA_SENHA_LOCAL"}
+```
+
+A resposta 200 contém `access_token`, `token_type` e `expires_in` (900 segundos).
+Envie `Authorization: Bearer <token>` nas rotas de negócio.
+Sem token, com token inválido ou expirado, a API retorna 401 em JSON.
+No Swagger (/docs), execute o login e cole apenas o token no botão Authorize.
+
+### Banco de dados
 
 | Variável | Para que serve | Valor padrão |
 |---|---|---|
@@ -117,8 +167,9 @@ Todas são opcionais. Sem elas, a API usa os valores padrão, próprios para rod
 
 ## Testes
 
-- **Postman:** importe `EduLib-API-Collection.postman_collection.json` e rode a coleção
+- **Postman:** importe `EduLib-API-Collection.postman_collection.json`. Crie e selecione um ambiente local com `edulibUsuario` e `edulibSenha` (use as credenciais do bibliotecário para a coleção completa). Marque a senha como sensível e não compartilhe valores. O login grava `edulibToken` nesse ambiente. Execute a coleção
   com o Collection Runner, na ordem.
+- Os testes de autenticação não exigem o .env: usam credenciais fictícias e banco H2 em memória. A coleção de negócio exige dados de teste cadastrados e não deve ser executada em produção.
 - **Testes automatizados:** `.\mvnw.cmd test` (Windows) ou `./mvnw test` (Linux/macOS).
 
 ## Documentação complementar

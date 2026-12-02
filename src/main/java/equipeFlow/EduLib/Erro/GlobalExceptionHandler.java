@@ -6,13 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -68,19 +66,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErroPadronizadoDTO> tratarParametroAusente(MissingServletRequestParameterException ex) {
         return resposta(HttpStatus.BAD_REQUEST, "PARAMETRO_OBRIGATORIO",
                 "O parâmetro obrigatório '" + ex.getParameterName() + "' não foi informado.");
-    }
-
-    /** 404: rota inexistente. */
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErroPadronizadoDTO> tratarRotaInexistente(NoResourceFoundException ex) {
-        return resposta(HttpStatus.NOT_FOUND, "ROTA_NAO_ENCONTRADA", "A rota solicitada não existe.");
-    }
-
-    /** 405: verbo HTTP não permitido na rota. */
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErroPadronizadoDTO> tratarMetodoNaoPermitido(HttpRequestMethodNotSupportedException ex) {
-        return resposta(HttpStatus.METHOD_NOT_ALLOWED, "METODO_NAO_PERMITIDO",
-                "O verbo HTTP '" + ex.getMethod() + "' não é permitido nesta rota.");
     }
 
     /** 415: Content-Type diferente de JSON. */

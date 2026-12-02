@@ -33,7 +33,7 @@ class GlobalExceptionHandlerTest {
     @BeforeEach
     void setup() {
         mvc = MockMvcBuilders.standaloneSetup(new ControllerFalso())
-                .setControllerAdvice(new GlobalExceptionHandler()).build();
+                .setControllerAdvice(new GlobalExceptionHandler(), new RoutingExceptionHandler()).build();
     }
 
     @Test void retorna404() throws Exception {

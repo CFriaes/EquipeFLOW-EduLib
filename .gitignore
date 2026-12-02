@@ -34,3 +34,11 @@ build/
 
 ### Banco H2 local ###
 data/
+
+# Credenciais locais
+.env
+.env.*
+!.env.example
+
+# Diretorio gerado indevidamente pela IDE
+${project.build.directory}/

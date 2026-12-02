@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import equipeFlow.EduLib.DTOs.LivroDTO;
 import equipeFlow.EduLib.Service.LivroService;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/livros")
 @Tag(name = OpenApiConfig.TAG_LIVROS)
+@SecurityRequirement(name = "bearerAuth")
 public class LivroController {
 
     private final LivroService livroService;

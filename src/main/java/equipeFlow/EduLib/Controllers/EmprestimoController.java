@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import equipeFlow.EduLib.DTOs.CriarEmprestimoDTO;
 import equipeFlow.EduLib.DTOs.DevolucaoDTO;
 import equipeFlow.EduLib.DTOs.EmprestimoDTO;
@@ -31,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/emprestimos")
 @Tag(name = OpenApiConfig.TAG_EMPRESTIMOS)
+@SecurityRequirement(name = "bearerAuth")
 public class EmprestimoController {
 
     private final EmprestimoService emprestimoService;

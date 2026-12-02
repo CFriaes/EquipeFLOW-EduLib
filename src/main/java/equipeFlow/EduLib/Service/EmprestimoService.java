@@ -14,6 +14,8 @@ import equipeFlow.EduLib.Repositories.AlunoRepository;
 import equipeFlow.EduLib.Repositories.EmprestimoRepository;
 import equipeFlow.EduLib.Repositories.livroRespository;
 import equipeFlow.EduLib.Utils.IdPublico;
+import equipeFlow.EduLib.Security.AutorizacaoEmprestimo;
+import org.springframework.security.core.Authentication;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +42,9 @@ public class EmprestimoService {
     // POST - Criar empréstimo
     @Transactional
     public EmprestimoDTO criarEmprestimo(
-            CriarEmprestimoDTO dados) {
+            CriarEmprestimoDTO dados, Authentication autenticacao) {
+
+        AutorizacaoEmprestimo.verificar(autenticacao, dados.getAlunoMatricula());
 
         AlunoModel aluno = alunoRepository
                 .findByMatricula(dados.getAlunoMatricula())
@@ -120,7 +124,9 @@ public class EmprestimoService {
     // GET - Histórico de empréstimos do aluno
     @Transactional(readOnly = true)
     public List<EmprestimoDTO> buscarEmprestimosPorMatricula(
-            String matricula) {
+            String matricula, Authentication autenticacao) {
+
+        AutorizacaoEmprestimo.verificar(autenticacao, matricula);
 
         List<EmprestimoModel> emprestimos =
                 emprestimoRepository.findByAlunoMatricula(matricula);
@@ -134,7 +140,7 @@ public class EmprestimoService {
     @Transactional
     public EmprestimoDTO registrarDevolucao(
             String idEmprestimo,
-            DevolucaoDTO dados) {
+            DevolucaoDTO dados, Authentication autenticacao) {
 
         Long id = IdPublico.extrairEmprestimo(idEmprestimo);
 
@@ -146,6 +152,9 @@ public class EmprestimoService {
                                         "Empréstimo não encontrado"
                                 )
                         );
+
+        // Autorizar pelo proprietário persistido, antes de revelar estado ou alterar estoque.
+        AutorizacaoEmprestimo.verificar(autenticacao, emprestimo.getAluno().getMatricula());
 
         // Impedir devolução duplicada
         if (!"ATIVO".equals(emprestimo.getStatus())) {

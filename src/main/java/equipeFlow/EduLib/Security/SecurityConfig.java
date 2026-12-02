@@ -84,7 +84,7 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 "/api/v1/**"
-                        ).authenticated()
+                        ).hasAnyRole("ALUNO", "BIBLIOTECARIO")
 
                         .anyRequest().denyAll()
                 )

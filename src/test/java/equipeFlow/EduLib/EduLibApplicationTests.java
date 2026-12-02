@@ -117,10 +117,12 @@ class EduLibApplicationTests {
     }
 
     @Test void emprestimoComTokenValido() throws Exception {
-        AlunoModel aluno = new AlunoModel();
-        aluno.setMatricula("2026001");
-        aluno.setNome_aluno("Maria Souza");
-        alunos.save(aluno);
+        alunos.findByMatricula("2026001").orElseGet(() -> {
+            AlunoModel aluno = new AlunoModel();
+            aluno.setMatricula("2026001");
+            aluno.setNome_aluno("Maria Souza");
+            return alunos.save(aluno);
+        });
         LivroModel livro = new LivroModel();
         livro.setTitulo("SOA - teste de seguranca");
         livro.setAutor("Teste");
@@ -158,5 +160,92 @@ class EduLibApplicationTests {
         JsonNode body = json.readTree(response.body());
         assertEquals("ACESSO_NEGADO", body.path("codigo_erro").asText());
         Instant.parse(body.path("timestamp").asText());
+    }
+
+    private void forbidden(HttpResponse<String> response) throws Exception {
+        assertEquals(403, response.statusCode(), response.body());
+        assertEquals("ACESSO_NEGADO", json.readTree(response.body()).path("codigo_erro").asText());
+    }
+
+    @Test void autorizacaoPorProprietarioEPerfil() throws Exception {
+        AlunoModel titular = alunos.findByMatricula("2026001").orElseGet(() -> {
+            AlunoModel a = new AlunoModel();
+            a.setMatricula("2026001");
+            a.setNome_aluno("Maria Souza");
+            return alunos.save(a);
+        });
+        AlunoModel outro = alunos.findByMatricula("2026002").orElseGet(() -> {
+            AlunoModel a = new AlunoModel();
+            a.setMatricula("2026002");
+            a.setNome_aluno("Carlos Lima");
+            return alunos.save(a);
+        });
+        LivroModel livro = new LivroModel();
+        livro.setTitulo("Teste de autorizacao");
+        livro.setAutor("Teste");
+        livro.setIsbn("TESTE-BOLA");
+        livro.setExemplaresDisponiveis(4);
+        livro = livros.save(livro);
+        String aluno = login("2026001", "senha-aluno-apenas-teste");
+        String bibliotecario = login("bibliotecario", "senha-bibliotecario-apenas-teste");
+        String proprio = json.createObjectNode().put("aluno_matricula", titular.getMatricula())
+                .put("aluno_nome", titular.getNome_aluno())
+                .put("livro_id", IdPublico.formatarLivro(livro.getIdLivro())).toString();
+        String terceiro = json.createObjectNode().put("aluno_matricula", outro.getMatricula())
+                .put("aluno_nome", outro.getNome_aluno())
+                .put("livro_id", IdPublico.formatarLivro(livro.getIdLivro())).toString();
+
+        forbidden(request("POST", "/api/v1/emprestimos", terceiro, aluno));
+        assertEquals(4, livros.findById(livro.getIdLivro()).orElseThrow().getExemplaresDisponiveis());
+        forbidden(request("GET", "/api/v1/emprestimos/aluno/2026002", null, aluno));
+        assertEquals(200, request("GET", "/api/v1/emprestimos/aluno/2026001", null, aluno).statusCode());
+
+        var criacaoPropria = request("POST", "/api/v1/emprestimos", proprio, aluno);
+        assertEquals(201, criacaoPropria.statusCode(), criacaoPropria.body());
+        String idProprio = json.readTree(criacaoPropria.body()).path("id_emprestimo").asText();
+        var criacaoTerceiro = request("POST", "/api/v1/emprestimos", terceiro, bibliotecario);
+        assertEquals(201, criacaoTerceiro.statusCode(), criacaoTerceiro.body());
+        String idTerceiro = json.readTree(criacaoTerceiro.body()).path("id_emprestimo").asText();
+
+        String devolucao = json.createObjectNode()
+                .put("data_devolucao_real", java.time.LocalDate.now().toString()).toString();
+        forbidden(request("PUT", "/api/v1/emprestimos/" + idTerceiro + "/devolucao", devolucao, aluno));
+        assertEquals(2, livros.findById(livro.getIdLivro()).orElseThrow().getExemplaresDisponiveis());
+        var historico = request("GET", "/api/v1/emprestimos/aluno/2026002", null, bibliotecario);
+        assertEquals(200, historico.statusCode(), historico.body());
+        boolean ativo = false;
+        for (JsonNode e : json.readTree(historico.body())) {
+            if (idTerceiro.equals(e.path("id_emprestimo").asText())) {
+                ativo = "ATIVO".equals(e.path("status").asText());
+            }
+        }
+        assertTrue(ativo, "Tentativa proibida nao deve alterar o emprestimo");
+        assertEquals(200, request("PUT", "/api/v1/emprestimos/" + idProprio + "/devolucao", devolucao, aluno).statusCode());
+        assertEquals(200, request("PUT", "/api/v1/emprestimos/" + idTerceiro + "/devolucao", devolucao, bibliotecario).statusCode());
+        assertEquals(4, livros.findById(livro.getIdLivro()).orElseThrow().getExemplaresDisponiveis());
+    }
+
+    @Test void preflightCorsSemToken() throws Exception {
+        var preflight = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/emprestimos"))
+                .header("Origin", "http://localhost:3000")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Content-Type, Authorization")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+        var response = client.send(preflight, HttpResponse.BodyHandlers.ofString());
+        assertTrue(response.statusCode() == 200 || response.statusCode() == 204, response.body());
+        assertEquals("http://localhost:3000", response.headers().firstValue("Access-Control-Allow-Origin").orElse(""));
+        assertTrue(response.headers().firstValue("Access-Control-Allow-Methods").orElse("").contains("POST"));
+        assertTrue(response.headers().firstValue("Access-Control-Allow-Headers").orElse("").toLowerCase(java.util.Locale.ROOT).contains("authorization"));
+    }
+
+    @Test void corsRejeitaOrigemNaoAutorizada() throws Exception {
+        var preflight = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/emprestimos"))
+                .header("Origin", "https://origem-nao-autorizada.example")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Authorization")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+        var response = client.send(preflight, HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, response.statusCode(), response.body());
+        assertTrue(response.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
     }
 }

@@ -16,6 +16,7 @@ import equipeFlow.EduLib.DTOs.DevolucaoDTO;
 import equipeFlow.EduLib.DTOs.EmprestimoDTO;
 import equipeFlow.EduLib.Service.EmprestimoService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,10 +50,11 @@ public class EmprestimoController {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = EmprestimoDTO.class)))
     @Resposta400
     @Resposta404
+    @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = equipeFlow.EduLib.Erro.ErroPadronizadoDTO.class)))
     @PostMapping
-    public ResponseEntity<EmprestimoDTO> criarEmprestimo(@Valid @RequestBody CriarEmprestimoDTO dados) {
+    public ResponseEntity<EmprestimoDTO> criarEmprestimo(@Valid @RequestBody CriarEmprestimoDTO dados, Authentication autenticacao) {
 
-        EmprestimoDTO emprestimo = emprestimoService.criarEmprestimo(dados);
+        EmprestimoDTO emprestimo = emprestimoService.criarEmprestimo(dados, autenticacao);
         return ResponseEntity.status(HttpStatus.CREATED).body(emprestimo);
     }
 
@@ -63,13 +65,14 @@ public class EmprestimoController {
     @ApiResponse(responseCode = "200", description = "Lista de empréstimos do aluno (pode ser vazia)",
             content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = EmprestimoDTO.class))))
+    @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = equipeFlow.EduLib.Erro.ErroPadronizadoDTO.class)))
     @GetMapping("/aluno/{matricula}")
     public ResponseEntity<List<EmprestimoDTO>> buscarEmprestimosDoAluno(
             @Parameter(description = "Matrícula do aluno", example = "2026001234")
-            @PathVariable("matricula") String matricula) {
+            @PathVariable("matricula") String matricula, Authentication autenticacao) {
 
         return ResponseEntity.ok(
-                emprestimoService.buscarEmprestimosPorMatricula(matricula));
+                emprestimoService.buscarEmprestimosPorMatricula(matricula, autenticacao));
     }
 
     @Operation(
@@ -80,13 +83,14 @@ public class EmprestimoController {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = EmprestimoDTO.class)))
     @Resposta400
     @Resposta404
+    @ApiResponse(responseCode = "403", description = "Acesso negado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = equipeFlow.EduLib.Erro.ErroPadronizadoDTO.class)))
     @PutMapping("/{id_emprestimo}/devolucao")
     public ResponseEntity<EmprestimoDTO> registrarDevolucao(
             @Parameter(description = "Identificador do empréstimo", example = "EMP-5510")
             @PathVariable("id_emprestimo") String idEmprestimo,
-            @Valid @RequestBody DevolucaoDTO dados) {
+            @Valid @RequestBody DevolucaoDTO dados, Authentication autenticacao) {
 
         return ResponseEntity.ok(
-                emprestimoService.registrarDevolucao(idEmprestimo, dados));
+                emprestimoService.registrarDevolucao(idEmprestimo, dados, autenticacao));
     }
 }

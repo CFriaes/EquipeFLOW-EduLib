@@ -15,6 +15,8 @@ import equipeFlow.EduLib.Repositories.livroRespository;
 import equipeFlow.EduLib.Service.EmprestimoService;
 import equipeFlow.EduLib.Utils.IdPublico;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -25,6 +27,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class IdsTextuaisTest {
+    private final UsernamePasswordAuthenticationToken bibliotecario =
+            new UsernamePasswordAuthenticationToken("bibliotecario", null,
+                    List.of(new SimpleGrantedAuthority("ROLE_BIBLIOTECARIO")));
 
     @Test
     void formataEExtraiIds() {
@@ -73,7 +78,7 @@ class IdsTextuaisTest {
         EmprestimoService service = new EmprestimoService(
                 emprestimos, alunos, livros, new EmprestimoMapper()
         );
-        EmprestimoDTO resultado = service.criarEmprestimo(dados);
+        EmprestimoDTO resultado = service.criarEmprestimo(dados, bibliotecario);
 
         assertEquals("EMP-1", resultado.getIdEmprestimo());
         assertEquals(1, livro.getExemplaresDisponiveis());
@@ -113,7 +118,7 @@ class IdsTextuaisTest {
         EmprestimoService service = new EmprestimoService(
                 emprestimos, alunos, livros, new EmprestimoMapper()
         );
-        EmprestimoDTO resultado = service.registrarDevolucao("EMP-1", dados);
+        EmprestimoDTO resultado = service.registrarDevolucao("EMP-1", dados, bibliotecario);
 
         assertEquals("EMP-1", resultado.getIdEmprestimo());
         assertEquals("DEVOLVIDO", resultado.getStatus());
@@ -156,7 +161,7 @@ class IdsTextuaisTest {
         EmprestimoService service = new EmprestimoService(
                 emprestimos, alunos, livros, new EmprestimoMapper()
         );
-        EmprestimoDTO resultado = service.registrarDevolucao("EMP-10", dados);
+        EmprestimoDTO resultado = service.registrarDevolucao("EMP-10", dados, bibliotecario);
 
         assertEquals("DEVOLVIDO", resultado.getStatus());
         assertEquals(0, resultado.getMultaCobradaReais().compareTo(new java.math.BigDecimal("15.00")));

@@ -9,16 +9,19 @@ Domínio de negócio: **Domínio 4 — Educação & Biblioteca**.
 
 ## Equipe
 
-- Bradsson Santos (@brad38-github)
-- Cauan Friaes (@CFriaes-github)
-- Eliel Monteiro (@ElielDev01-github)
-- João Guilherme (@Joaogui2004-github)
+| Nome | GitHub |
+|---|---|
+| Bradsson Santos | [@brad38](https://github.com/brad38) |
+| Cauan Friaes | [@CFriaes](https://github.com/CFriaes) |
+| Eliel Monteiro | [@ElielDev01](https://github.com/ElielDev01) |
+| Gabriel Aian | [@Gabriel-Aian](https://github.com/Gabriel-Aian) |
+| João Guilherme | [@Joaogui2004](https://github.com/Joaogui2004) |
 
 ## Tecnologias
 
 | Ferramenta | Versão |
 |---|---|
-| Java (JDK) | 27 |
+| Java (JDK) | 17 |
 | Spring Boot | 4.1.2 |
 | Maven (via Maven Wrapper) | 3.10.0 |
 | Spring Data JPA (Hibernate) | gerenciada pelo Spring Boot |
@@ -28,7 +31,7 @@ Domínio de negócio: **Domínio 4 — Educação & Biblioteca**.
 
 ## Requisitos
 
-- **JDK 27** instalado (confira com `java -version`)
+- **JDK 17 ou superior** instalado (confira com `java -version`)
 - **Git**
 
 Não é preciso instalar o Maven: o projeto usa o Maven Wrapper (`mvnw` / `mvnw.cmd`),
@@ -56,6 +59,32 @@ Linux / macOS:
 ```
 
 A primeira execução demora mais, porque o Maven baixa as dependências.
+
+## Como executar com Docker
+
+Na raiz do repositório, com o Docker em modo de containers Linux:
+
+```powershell
+docker build -t edulib:marco2 .
+docker volume create edulib-marco2-data
+docker run -d --name edulib-marco2 --memory=512m -p 127.0.0.1:8080:8081 -e PORT=8081 -v edulib-marco2-data:/app/data edulib:marco2
+docker logs edulib-marco2
+```
+
+Quando o log indicar que a aplicação iniciou, teste a consulta ao acervo:
+
+```powershell
+curl.exe -fsSi http://127.0.0.1:8080/api/v1/livros
+```
+
+O teste deve retornar HTTP 200 e a lista de livros em JSON. A porta interna
+acima é 8081 para verificar a configuração por `PORT`. O padrão é 8080.
+O volume guarda o banco H2 em arquivo e o Flyway aplica as migrations.
+Para usar outro arquivo H2 ou credenciais, passe `DB_URL`, `DB_USER` e
+`DB_PASSWORD` no ambiente do container. O console H2 fica desativado na imagem.
+
+Remova o container de teste com `docker rm -f edulib-marco2`. O volume fica disponível
+para a próxima execução.
 
 ## Endereços
 
@@ -150,10 +179,11 @@ No Swagger (/docs), execute o login e cole apenas o token no botão Authorize.
 
 | Variável | Para que serve | Valor padrão |
 |---|---|---|
+| `PORT` | Porta HTTP da aplicação | `8080` |
 | `DB_URL` | Endereço (JDBC) do banco de dados | `jdbc:h2:file:./data/edulib` |
 | `DB_USER` | Usuário do banco | `sa` |
 | `DB_PASSWORD` | Senha do banco | (vazia) |
-| `DDL_AUTO` | Como o Hibernate trata as tabelas | `update` |
+| `DDL_AUTO` | Como o Hibernate trata as tabelas | `validate` |
 
 ## Banco de dados
 

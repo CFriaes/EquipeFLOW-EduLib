@@ -62,29 +62,52 @@ A primeira execução demora mais, porque o Maven baixa as dependências.
 
 ## Como executar com Docker
 
-Na raiz do repositório, com o Docker em modo de containers Linux:
+Na raiz do repositório, com o Docker em modo de containers Linux, crie e preencha o
+arquivo `.env` conforme a seção **Variáveis de ambiente**. O Docker recebe as variáveis
+de autenticação no momento da execução, por meio de `--env-file .env`.
 
 ```powershell
-docker build -t edulib:marco2 .
-docker volume create edulib-marco2-data
-docker run -d --name edulib-marco2 --memory=512m -p 127.0.0.1:8080:8081 -e PORT=8081 -v edulib-marco2-data:/app/data edulib:marco2
-docker logs edulib-marco2
+docker build -t edulib:marco2-final .
+docker volume create edulib-marco2-final-data
+docker run -d --name edulib-marco2-final --memory=512m -p 127.0.0.1:8080:8081 --env-file .env -e PORT=8081 -v edulib-marco2-final-data:/app/data edulib:marco2-final
+docker ps --filter name=edulib-marco2-final
+docker logs edulib-marco2-final
 ```
 
-Quando o log indicar que a aplicação iniciou, teste a consulta ao acervo:
+A publicação fica restrita ao endereço local `127.0.0.1:8080`. A variável `PORT`
+define a porta interna como `8081` neste exemplo. Sem essa variável, a API usa `8080`.
+O volume guarda o banco H2 em arquivo e o Flyway aplica as migrations. O console H2
+fica desativado na imagem.
+
+### Validação local do Marco 2
+
+No PowerShell, consulte o healthcheck e tente acessar o acervo sem enviar um token:
 
 ```powershell
-curl.exe -fsSi http://127.0.0.1:8080/api/v1/livros
+curl.exe -i http://127.0.0.1:8080/api/v1/health
+curl.exe -i http://127.0.0.1:8080/api/v1/livros
 ```
 
-O teste deve retornar HTTP 200 e a lista de livros em JSON. A porta interna
-acima é 8081 para verificar a configuração por `PORT`. O padrão é 8080.
-O volume guarda o banco H2 em arquivo e o Flyway aplica as migrations.
-Para usar outro arquivo H2 ou credenciais, passe `DB_URL`, `DB_USER` e
-`DB_PASSWORD` no ambiente do container. O console H2 fica desativado na imagem.
+No Swagger UI em `http://127.0.0.1:8080/docs`, execute
+`POST /api/v1/auth/login` com uma das credenciais do `.env`. Em **Authorize**, cole
+apenas o valor de `access_token`. Execute `GET /api/v1/livros` com o parâmetro
+`busca` preenchido.
 
-Remova o container de teste com `docker rm -f edulib-marco2`. O volume fica disponível
-para a próxima execução.
+| Verificação | Resultado observado | Evidência |
+|---|---|---|
+| `GET /api/v1/health` | HTTP 200, com `status: ONLINE` | [Healthcheck](docs/evidencias/marco2-docker/01-health-200.png) |
+| `GET /api/v1/livros` sem JWT | HTTP 401, com `NAO_AUTORIZADO` | [Consulta sem token](docs/evidencias/marco2-docker/02-livros-sem-token-401.png) |
+| `POST /api/v1/auth/login` | HTTP 200, com emissão de JWT | [Login](docs/evidencias/marco2-docker/03-login-200.png) |
+| `GET /api/v1/livros?busca=Sistemas%20Distribu%C3%ADdos` com JWT | HTTP 200, com `[]` para o filtro aplicado | [Consulta autenticada](docs/evidencias/marco2-docker/04-livros-autenticado-200.png) |
+| Build e execução | Imagem `edulib:marco2-final` criada e container em estado `Up` | [Build e container](docs/evidencias/marco2-docker/05-docker-build-container.png) |
+
+O print do build mostra a criação da imagem e o container em execução. A
+[evidência de inicialização](docs/evidencias/marco2-docker/06-inicializacao-spring-boot.png)
+mostra o Tomcat na porta interna `8081` e a mensagem de que a EduLib iniciou em
+`8.685` segundos.
+
+Remova o container de teste com `docker rm -f edulib-marco2-final`. O volume fica
+disponível para a próxima execução.
 
 ## Endereços
 
@@ -127,8 +150,10 @@ Toda resposta de erro (4xx/5xx) segue o mesmo formato:
 
 ## Variáveis de ambiente
 
-As variáveis do banco abaixo são opcionais para desenvolvimento local.
-As cinco variáveis de autenticação são obrigatórias.
+As cinco variáveis de autenticação são obrigatórias tanto na execução local quanto
+no Docker. As opções de banco de dados e porta têm valores padrão. Para sobrescrevê-las
+no Docker, inclua as variáveis no `.env` passado com `--env-file` ou use `-e` em
+`docker run`. Os arquivos `.env*` ficam fora do contexto do build.
 
 ### Configuração local da autenticação
 
@@ -146,7 +171,8 @@ $rng.Dispose()
 No Linux/macOS: `openssl rand -base64 32`.
 
 3. Preencha o arquivo `.env` com a chave e senhas fortes, distintas. Não use aspas.
-4. Execute a aplicação a partir da raiz do projeto. O Spring importa o arquivo local.
+4. Execute a aplicação a partir da raiz do projeto. Com o Maven Wrapper, o Spring
+   importa o arquivo local. Com o Docker, passe `--env-file .env` em `docker run`.
 5. No Render, configure as mesmas variáveis no painel Environment, com segredos próprios de produção.
 
 | Variável obrigatória | Finalidade |
